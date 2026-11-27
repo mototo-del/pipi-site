@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oyun Dünyası</title>
+<style>
+body {
+  background:#111;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+  margin:0;
+  padding:20px;
+}
+h1 {color:#ffd400;font-size:38px}
+button {
+  background:#ffd400;
+  color:#111;
+  border:0;
+  border-radius:10px;
+  padding:14px 22px;
+  margin:8px;
+  font-size:18px;
+  font-weight:bold;
+  cursor:pointer;
+}
+.game {display:none;margin-top:25px}
+#board {
+  display:grid;
+  grid-template-columns:repeat(3,90px);
+  gap:7px;
+  justify-content:center;
+}
+.cell {
+  width:90px;
+  height:90px;
+  padding:0;
+  font-size:40px;
+  background:#333;
+  color:#ffd400;
+  border:2px solid #ffd400;
+}
+canvas {
+  background:#8bdcff;
+  border:3px solid #ffd400;
+  max-width:100%;
+  border-radius:10px;
+  touch-action:manipulation;
+}
+</style>
+</head>
+<body>
+
+<h1>🎮 OYUN DÜNYASI</h1>
+<p>Oyununu seç!</p>
+
+<button onclick="show('xox')">❌ XOX</button>
+<button onclick="show('flappy')">🐤 FLAPPY BIRD</button>
+
+<div id="xox" class="game">
+<h2>XOX</h2>
+<div id="board"></div>
+<p id="status">Sıra: X</p>
+<button onclick="reset()">Yeniden Başlat</button>
+</div>
+
+<div id="flappy" class="game">
+<h2>🐤 FLAPPY BIRD</h2>
+<canvas id="canvas" width="350" height="450"></canvas>
+<p id="score">Skor: 0</p>
+<button onclick="start()">Başla / Tekrar Oyna</button>
+<p>Uçmak için ekrana dokun veya BOŞLUK tuşuna bas.</p>
+</div>
+
+<script>
+
+// OYUN MENÜSÜ
+function show(id) {
+ document.querySelectorAll('.game').forEach(g=>g.style.display='none');
+ document.getElementById(id).style.display='block';
+ if(id==='flappy') drawIntro();
+}
+
+// XOX
+let cells=[],player='X',over=false;
+const board=document.getElementById('board');
+const wins=[
+ [0,1,2],[3,4,5],[6,7,8],
+ [0,3,6],[1,4,7],[2,5,8],
+ [0,4,8],[2,4,6]
+];
+
+function reset(){
+ cells=Array(9).fill('');
+ player='X';
+ over=false;
+ board.innerHTML='';
+ cells.forEach((_,i)=>{
+  let b=document.createElement('button');
+  b.className='cell';
+  b.onclick=()=>play(i,b);
+  board.appendChild(b);
+ });
+ document.getElementById('status').textContent='Sıra: X';
+}
+
+function play(i,b){
+ if(cells[i]||over)return;
+ cells[i]=player;
+ b.textContent=player;
+
+ if(wins.some(w=>w.every(n=>cells[n]===player))){
+  document.getElementById('status').textContent=player+' kazandı! 🎉';
+  over=true;
+  return;
+ }
+
+ if(cells.every(Boolean)){
+  document.getElementById('status').textContent='Berabere! 🤝';
+  over=true;
+  return;
+ }
+
+ player=player==='X'?'O':'X';
+ document.getElementById('status').textContent='Sıra: '+player;
+}
+reset();
+
+// FLAPPY BIRD - KOLAY MOD
+const c=document.getElementById('canvas');
+const ctx=c.getContext('2d');
+
+let birdY,velocity,pipes,points,playing,raf;
+
+function drawIntro(){
+ stopGame();
+ birdY=220;
+ pipes=[];
+ points=0;
+ drawScene();
+ ctx.fillStyle='#111';
+ ctx.textAlign='center';
+ ctx.font='bold 25px Arial';
+ ctx.fillText('FLAPPY BIRD',175,190);
+ ctx.font='17px Arial';
+ ctx.fillText('Başlamak için tıkla!',175,225);
+}
+
+function drawScene(){
+ ctx.clearRect(0,0,350,450);
+
+ // Gökyüzü
+ ctx.fillStyle='#8bdcff';
+ ctx.fillRect(0,0,350,450);
+
+ // Bulutlar
+ ctx.fillStyle='white';
+ ctx.beginPath();
+ ctx.arc(60,65,18,0,Math.PI*2);
+ ctx.arc(80,65,22,0,Math.PI*2);
+ ctx.fill();
+
+ // Zemin
+ ctx.fillStyle='#d4a64c';
+ ctx.fillRect(0,430,350,20);
+ ctx.fillStyle='#5dbb42';
+ ctx.fillRect(0,420,350,10);
+
+ // Borular
+ ctx.fillStyle='#28a745';
+ pipes.forEach(p=>{
+  ctx.fillRect(p.x,0,50,p.top);
+  ctx.fillRect(p.x,p.top+190,50,430-(p.top+190));
+ });
+
+ // Kuş
+ ctx.fillStyle='#ffd400';
+ ctx.beginPath();
+ ctx.arc(100,birdY,15,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.fillStyle='white';
+ ctx.beginPath();
+ ctx.arc(106,birdY-5,5,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.fillStyle='black';
+ ctx.beginPath();
+ ctx.arc(108,birdY-5,2,0,Math.PI*2);
+ ctx.fill();
+}
+
+function start(){
+ stopGame();
+ birdY=220;
+ velocity=0;
+ pipes=[];
+ points=0;
+ playing=true;
+ document.getElementById('score').textContent='Skor: 0';
+ loop();
+}
+
+function flap(){
+ if(!playing){
+  start();
+  return;
+ }
+ velocity=-4;
+}
+
+function loop(){
+ if(!playing)return;
+
+ // YAVAŞ HAREKET
+ velocity+=0.16;
+ birdY+=velocity;
+
+ // Boru oluştur
+ if(pipes.length===0||pipes[pipes.length-1].x<190){
+  pipes.push({
+   x:350,
+   top:60+Math.random()*130,
+   passed:false
+  });
+ }
+
+ // Boruları hareket ettir
+ pipes.forEach(p=>{
+  p.x-=1.5;
+
+  if(!p.passed&&p.x+50<100){
+   p.passed=true;
+   points++;
+   document.getElementById('score').textContent='Skor: '+points;
+  }
+
+  let hitX=115>p.x&&85<p.x+50;
+  let hitY=birdY-15<p.top||birdY+15>p.top+190;
+
+  if(hitX&&hitY) playing=false;
+ });
+
+ pipes=pipes.filter(p=>p.x>-60);
+
+ if(birdY>405||birdY<15) playing=false;
+
+ drawScene();
+
+ if(playing){
+  raf=requestAnimationFrame(loop);
+ }else{
+  ctx.fillStyle='black';
+  ctx.textAlign='center';
+  ctx.font='bold 27px Arial';
+  ctx.fillText('OYUN BİTTİ!',175,220);
+  ctx.font='18px Arial';
+  ctx.fillText('Skor: '+points,175,255);
+ }
+}
+
+function stopGame(){
+ playing=false;
+ cancelAnimationFrame(raf);
+}
+
+c.addEventListener('pointerdown',flap);
+
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&
+ document.getElementById('flappy').style.display==='block'){
+  e.preventDefault();
+  flap();
+ }
+});
+
+drawIntro();
+
+</script>
+</body>
+</html>
